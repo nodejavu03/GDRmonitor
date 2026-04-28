@@ -1314,7 +1314,7 @@ function updateSelectedCount(){
   document.getElementById('selectedCount').textContent=`${selectedBays.size}타석 선택됨`;
 }
 
-function saveBulkClean(){
+async function saveBulkClean(){
   if(selectedBays.size===0){toast('타석을 선택하세요','err');return;}
   const date=document.getElementById('bulkCleanDate').value;
   const desc=document.getElementById('bulkCleanDesc').value.trim();
@@ -1330,13 +1330,19 @@ function saveBulkClean(){
       db[key].proj.push({date,type:'filter',action:desc,worker,cost:'',note:''});
     }
   });
-  saveDB(db);
-  // 클라우드에 저장 (각 타석별)
-  selectedBays.forEach(n=>saveBay(n,db[String(n)]));
+  setDB(db);
   closeBulkClean();
+  // 순차 저장 (Google Sheets 동시 요청 누락 방지)
+  const bays=[...selectedBays];
+  showLoading(true);
+  for(const n of bays){
+    await saveBay(n,db[String(n)]);
+    toast(`저장 중… ${bays.indexOf(n)+1}/${bays.length}타석`,'ok');
+  }
+  showLoading(false);
   renderDashboard();
   if(currentBay&&selectedBays.has(currentBay))renderBayDetail(currentBay);
-  toast(`${selectedBays.size}개 타석 청소 이력 저장됨 ✓`,'ok');
+  toast(`${bays.length}개 타석 청소 이력 저장 완료 ✓`,'ok');
 }
 
 // 클라우드 버전
