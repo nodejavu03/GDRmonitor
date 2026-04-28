@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>온앤오프 장비 이력 관리 (클라우드)</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1117;--surface:#181c27;--surface2:#1e2435;--border:#2a3040;
+  --accent:#3b82f6;--accent2:#10b981;--warn:#f59e0b;--danger:#ef4444;
+  --caution-bg:rgba(245,158,11,0.08);--caution-border:rgba(245,158,11,0.35);
+  --fault-bg:rgba(239,68,68,0.07);--fault-border:rgba(239,68,68,0.35);
+  --text:#e8eaf0;--text2:#8892a4;--text3:#4a5568;
+  --proj:#8b5cf6;--radius:12px;--radius-sm:8px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;}
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;height:60px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.header-title{display:flex;align-items:center;gap:12px;}
+.header-logo{width:32px;height:32px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;}
+.header h1{font-size:16px;font-weight:700;}
+.header-sub{font-size:11px;color:var(--text2);margin-top:1px;}
+.header-actions{display:flex;gap:8px;}
+.layout{display:flex;min-height:calc(100vh - 60px);}
+/* Sidebar */
+.sidebar{width:260px;min-width:260px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;height:calc(100vh - 60px);position:sticky;top:60px;overflow:hidden;}
+.sidebar-tabs{display:flex;border-bottom:1px solid var(--border);}
+.sidebar-tab{flex:1;padding:10px 4px;text-align:center;font-size:11px;font-weight:600;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;}
+.sidebar-tab.active{color:var(--accent);border-bottom-color:var(--accent);background:rgba(59,130,246,.06);}
+.sidebar-tab.t-fault.active{color:var(--danger);border-bottom-color:var(--danger);background:rgba(239,68,68,.06);}
+.sidebar-tab.t-caution.active{color:var(--warn);border-bottom-color:var(--warn);background:rgba(245,158,11,.06);}
+.sidebar-search{padding:12px;border-bottom:1px solid var(--border);}
+.sidebar-search input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:7px 10px;color:var(--text);font-size:13px;outline:none;}
+.sidebar-search input:focus{border-color:var(--accent);}
+.sidebar-list{overflow-y:auto;flex:1;}
+.bay-item{padding:11px 16px;display:flex;align-items:center;gap:8px;cursor:pointer;border-bottom:1px solid var(--border);transition:background .15s;border-left:3px solid transparent;}
+.bay-item:hover{background:var(--surface2);}
+.bay-item.active{background:rgba(59,130,246,.1);border-left-color:var(--accent);}
+.bay-item.s-fault{border-left-color:var(--danger);background:var(--fault-bg);}
+.bay-item.s-fault.active{background:rgba(239,68,68,.14);}
+.bay-item.s-caution{border-left-color:var(--warn);background:var(--caution-bg);}
+.bay-item.s-caution.active{background:rgba(245,158,11,.14);}
+.bay-num{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:15px;color:var(--accent);min-width:32px;}
+.bay-item.s-fault .bay-num{color:var(--danger);}
+.bay-item.s-caution .bay-num{color:var(--warn);}
+.bay-info{flex:1;min-width:0;}
+.bay-name{font-size:13px;font-weight:500;}
+.bay-last{font-size:11px;color:var(--text2);margin-top:1px;}
+.bay-badges{display:flex;flex-direction:column;gap:3px;align-items:flex-end;}
+.badge{font-size:10px;padding:2px 6px;border-radius:4px;font-weight:600;white-space:nowrap;}
+.badge-ok{background:rgba(16,185,129,.15);color:var(--accent2);}
+.badge-fault{background:rgba(239,68,68,.15);color:var(--danger);}
+.badge-caution{background:rgba(245,158,11,.15);color:var(--warn);}
+.badge-as{background:rgba(59,130,246,.15);color:var(--accent);}
+.badge-count{background:var(--surface2);color:var(--text2);}
+.main{flex:1;padding:24px;overflow-y:auto;}
+/* Status banner */
+.status-banner{border-radius:var(--radius);padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.b-fault{background:var(--fault-bg);border:1px solid var(--fault-border);}
+.b-caution{background:var(--caution-bg);border:1px solid var(--caution-border);}
+/* Bay header */
+.bay-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;gap:16px;flex-wrap:wrap;}
+.bay-title{display:flex;align-items:center;gap:12px;}
+.bay-icon{width:48px;height:48px;background:rgba(59,130,246,.12);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;}
+.bay-icon.fault{background:rgba(239,68,68,.15);}
+.bay-icon.caution{background:rgba(245,158,11,.15);}
+.bay-title h2{font-size:22px;font-weight:900;}
+.bay-title p{font-size:13px;color:var(--text2);margin-top:3px;}
+.bay-actions{display:flex;gap:6px;flex-wrap:wrap;}
+/* Stats */
+.stats-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-bottom:20px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;}
+.stat-card.fault-stat{border-color:var(--fault-border);background:var(--fault-bg);}
+.stat-card.caution-stat{border-color:var(--caution-border);background:var(--caution-bg);}
+.stat-label{font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;}
+.stat-value{font-size:20px;font-weight:900;margin-top:4px;font-family:'JetBrains Mono',monospace;}
+.stat-sub{font-size:11px;color:var(--text2);margin-top:2px;}
+/* Section */
+.section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px;overflow:hidden;}
+.section.fault-section{border-color:var(--fault-border);}
+.section-header{padding:13px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.fault-section .section-header{background:var(--fault-bg);}
+.section-title{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;}
+.section-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.dot-blue{background:var(--accent);}.dot-green{background:var(--accent2);}.dot-purple{background:var(--proj);}.dot-yellow{background:var(--warn);}
+/* Records */
+.records-empty{padding:28px;text-align:center;color:var(--text2);font-size:13px;}
+.record-item{padding:13px 18px;border-bottom:1px solid var(--border);display:grid;grid-template-columns:95px 1fr 1fr 85px 80px;gap:10px;align-items:start;transition:background .15s;}
+.record-item:last-child{border-bottom:none;}
+.record-item:hover{background:var(--surface2);}
+.record-item.fault-record{background:var(--fault-bg);}
+.record-item.fault-record:hover{background:rgba(239,68,68,.12);}
+.record-item.mat-item{grid-template-columns:95px 1fr 30px;}
+.record-date{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text2);line-height:1.7;}
+.record-main{font-size:13px;color:var(--text);}
+.record-sub{font-size:12px;color:var(--text2);line-height:1.6;}
+.record-cost{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent2);text-align:right;}
+.record-actions-col{display:flex;flex-direction:column;gap:4px;align-items:flex-end;}
+.type-badge{display:inline-block;font-size:10px;padding:2px 6px;border-radius:4px;font-weight:600;margin-bottom:3px;}
+.tb-lamp{background:rgba(245,158,11,.15);color:var(--warn);}
+.tb-filter{background:rgba(16,185,129,.15);color:var(--accent2);}
+.tb-clean{background:rgba(16,185,129,.15);color:var(--accent2);}
+.tb-bright{background:rgba(139,92,246,.15);color:#8b5cf6;}
+.tb-as{background:rgba(59,130,246,.15);color:var(--accent);}
+.tb-mat{background:rgba(245,158,11,.15);color:var(--warn);}
+/* Buttons */
+.btn{padding:8px 14px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-size:13px;font-weight:600;font-family:'Noto Sans KR',sans-serif;transition:all .15s;display:inline-flex;align-items:center;gap:5px;}
+.btn-primary{background:var(--accent);color:#fff;}.btn-primary:hover{background:#2563eb;}
+.btn-danger{background:var(--danger);color:#fff;}.btn-danger:hover{background:#dc2626;}
+.btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border);}.btn-secondary:hover{background:var(--border);}
+.btn-ghost{background:none;color:var(--text2);border:1px solid var(--border);}.btn-ghost:hover{background:var(--surface2);color:var(--text);}
+.btn-sm{padding:6px 11px;font-size:12px;}
+.btn-purple{background:rgba(139,92,246,.15);color:#8b5cf6;border:1px solid rgba(139,92,246,.3);}.btn-purple:hover{background:rgba(139,92,246,.25);}
+.btn-green{background:rgba(16,185,129,.15);color:var(--accent2);border:1px solid rgba(16,185,129,.3);}.btn-green:hover{background:rgba(16,185,129,.25);}
+.btn-fault{background:rgba(239,68,68,.15);color:var(--danger);border:1px solid rgba(239,68,68,.3);}.btn-fault:hover{background:rgba(239,68,68,.25);}
+.btn-warn{background:rgba(245,158,11,.15);color:var(--warn);border:1px solid rgba(245,158,11,.3);}.btn-warn:hover{background:rgba(245,158,11,.25);}
+.del-btn{background:none;border:none;color:var(--text3);cursor:pointer;font-size:15px;padding:3px 6px;border-radius:4px;transition:all .15s;line-height:1;}
+.del-btn:hover{background:rgba(239,68,68,.15);color:var(--danger);}
+.edit-btn{background:none;border:none;color:var(--text3);cursor:pointer;font-size:13px;padding:3px 6px;border-radius:4px;transition:all .15s;line-height:1;}
+.edit-btn:hover{background:rgba(59,130,246,.15);color:var(--accent);}
+.as-complete-btn{background:none;border:1px solid rgba(59,130,246,.35);color:var(--accent);cursor:pointer;font-size:11px;font-weight:600;padding:3px 8px;border-radius:4px;font-family:'Noto Sans KR',sans-serif;transition:all .15s;white-space:nowrap;}
+.as-complete-btn:hover{background:rgba(59,130,246,.12);}
+/* Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:200;align-items:center;justify-content:center;padding:16px;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;}
+.modal-header{padding:18px 22px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.modal-header h3{font-size:16px;font-weight:700;}
+.modal-close{background:none;border:none;color:var(--text2);font-size:20px;cursor:pointer;padding:4px 8px;border-radius:6px;}
+.modal-close:hover{background:var(--surface2);color:var(--text);}
+.modal-body{padding:18px 22px;}
+.modal-footer{padding:14px 22px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;}
+/* Form */
+.form-group{margin-bottom:14px;}
+.form-label{font-size:11px;font-weight:700;color:var(--text2);margin-bottom:5px;display:block;text-transform:uppercase;letter-spacing:.5px;}
+.form-control{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 11px;color:var(--text);font-size:13px;font-family:'Noto Sans KR',sans-serif;outline:none;transition:border-color .15s;}
+.form-control:focus{border-color:var(--accent);}
+textarea.form-control{resize:vertical;min-height:68px;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.form-select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238892a4' d='M6 8L1 3h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px;}
+.info-box{border-radius:var(--radius-sm);padding:10px 13px;font-size:12px;margin-bottom:14px;line-height:1.6;}
+.info-blue{background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);color:#93c5fd;}
+.info-red{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);color:#fca5a5;}
+.as-toggle{display:flex;gap:8px;margin-bottom:14px;}
+.as-toggle-btn{flex:1;padding:10px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg);color:var(--text2);cursor:pointer;font-size:13px;font-weight:600;font-family:'Noto Sans KR',sans-serif;transition:all .15s;text-align:center;}
+.as-toggle-btn.sel-fault{border-color:var(--danger);background:rgba(239,68,68,.12);color:var(--danger);}
+.as-toggle-btn.sel-caution{border-color:var(--warn);background:rgba(245,158,11,.12);color:var(--warn);}
+.as-toggle-btn.sel-yes{border-color:var(--accent2);background:rgba(16,185,129,.12);color:var(--accent2);}
+.as-toggle-btn.sel-no{border-color:var(--warn);background:rgba(245,158,11,.12);color:var(--warn);}
+/* Equip chips */
+.equip-chips{display:flex;gap:8px;flex-wrap:wrap;}
+.equip-chip{padding:6px 14px;border-radius:20px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;font-size:12px;font-weight:600;font-family:'Noto Sans KR',sans-serif;transition:all .15s;}
+.equip-chip.active{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.5);color:var(--danger);}
+/* Toast */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 18px;font-size:13px;font-weight:500;z-index:300;display:none;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.4);}
+.toast.show{display:flex;}
+.toast-ok{border-left:3px solid var(--accent2);}
+.toast-err{border-left:3px solid var(--danger);}
+/* Dashboard */
+.dash-header{margin-bottom:20px;}
+.dash-header h2{font-size:24px;font-weight:900;}
+.dash-header p{color:var(--text2);font-size:13px;margin-top:4px;}
+/* 상태 요약 카드 */
+.status-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px;}
+.sc{border-radius:var(--radius);padding:18px 20px;cursor:pointer;transition:all .2s;border:1px solid transparent;}
+.sc:hover{transform:translateY(-2px);}
+.sc-fault{background:var(--fault-bg);border-color:var(--fault-border);}
+.sc-fault:hover{border-color:var(--danger);}
+.sc-caution{background:var(--caution-bg);border-color:var(--caution-border);}
+.sc-caution:hover{border-color:var(--warn);}
+.sc-normal{background:var(--surface);border-color:var(--border);cursor:default;}
+.sc-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
+.sc-fault .sc-label{color:var(--danger);}
+.sc-caution .sc-label{color:var(--warn);}
+.sc-normal .sc-label{color:var(--text2);}
+.sc-value{font-size:36px;font-weight:900;font-family:'JetBrains Mono',monospace;margin-top:4px;}
+.sc-fault .sc-value{color:var(--danger);}
+.sc-caution .sc-value{color:var(--warn);}
+.sc-normal .sc-value{color:var(--accent2);}
+.sc-sub{font-size:11px;color:var(--text2);margin-top:4px;}
+/* 상태 패널 */
+.status-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:16px;overflow:hidden;display:none;}
+.status-panel.open{display:block;}
+.status-panel-header{padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.status-panel-list{display:flex;flex-wrap:wrap;gap:8px;padding:14px 18px;}
+.sp-chip{padding:6px 14px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:'JetBrains Mono',monospace;transition:all .15s;}
+.sp-chip.c-fault{background:var(--fault-bg);border:1px solid var(--fault-border);color:var(--danger);}
+.sp-chip.c-fault:hover{background:rgba(239,68,68,.18);}
+.sp-chip.c-caution{background:var(--caution-bg);border:1px solid var(--caution-border);color:var(--warn);}
+.sp-chip.c-caution:hover{background:rgba(245,158,11,.18);}
+/* Overview grid */
+.ov-section-label{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;}
+.overview-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;}
+.ov-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden;}
+.ov-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--accent);opacity:0;transition:opacity .2s;}
+.ov-card:hover{border-color:var(--accent);transform:translateY(-2px);}
+.ov-card:hover::before{opacity:1;}
+.ov-card.c-fault{border-color:var(--fault-border);background:var(--fault-bg);}
+.ov-card.c-fault::before{background:var(--danger);opacity:1;}
+.ov-card.c-fault:hover{border-color:var(--danger);}
+.ov-card.c-caution{border-color:var(--caution-border);background:var(--caution-bg);}
+.ov-card.c-caution::before{background:var(--warn);opacity:1;}
+.ov-card.c-caution:hover{border-color:var(--warn);}
+.oc-num{font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:900;color:var(--accent);}
+.c-fault .oc-num{color:var(--danger);}
+.c-caution .oc-num{color:var(--warn);}
+.oc-name{font-size:13px;font-weight:600;margin-top:3px;}
+/* 대시보드 카드 행 - 텍스트 크게 */
+.oc-rows{margin-top:10px;display:flex;flex-direction:column;gap:6px;}
+.oc-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;}
+.oc-row-label{color:var(--text2);font-size:12px;}
+.oc-row-val{font-weight:700;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:13px;}
+.oc-row-val.v-ok{color:var(--accent2);}
+.oc-row-val.v-yellow{color:var(--warn);}
+/* 램프밝기 뱃지 */
+.bright-badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;}
+.bright-jel{background:rgba(16,185,129,.15);color:var(--accent2);}
+.bright-ilb{background:rgba(234,179,8,.15);color:#eab308;}
+/* 일괄 청소 모달 */
+.bay-select-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:8px;max-height:320px;overflow-y:auto;padding:4px;}
+.bay-sel-chip{padding:8px 4px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;font-size:13px;font-weight:700;font-family:'JetBrains Mono',monospace;text-align:center;transition:all .15s;}
+.bay-sel-chip:hover{border-color:var(--accent);color:var(--accent);}
+.bay-sel-chip.selected{background:rgba(16,185,129,.15);border-color:var(--accent2);color:var(--accent2);}
+.bay-sel-all{display:flex;gap:8px;margin-bottom:12px;}
+.stat-card.clickable{cursor:pointer;transition:all .2s;}
+.stat-card.clickable:hover{border-color:var(--accent);transform:translateY(-1px);}
+/* Recent page */
+.filter-btns{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
+.filt-btn{padding:5px 12px;border-radius:20px;border:1px solid var(--border);background:var(--surface2);color:var(--text2);cursor:pointer;font-size:12px;font-weight:600;font-family:'Noto Sans KR',sans-serif;transition:all .15s;}
+.filt-btn.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+.recent-item{padding:12px 18px;border-bottom:1px solid var(--border);display:grid;grid-template-columns:28px 80px 72px 1fr auto;gap:10px;align-items:start;}
+.recent-item:last-child{border-bottom:none;}
+.recent-item:hover{background:var(--surface2);}
+.ri-icon{font-size:15px;}
+.ri-date{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text2);}
+.ri-bay{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:var(--accent);cursor:pointer;background:rgba(59,130,246,.1);padding:2px 7px;border-radius:5px;white-space:nowrap;}
+.ri-bay:hover{background:rgba(59,130,246,.2);}
+.ri-content{font-size:12px;color:var(--text);}
+.ri-tag{font-size:10px;color:var(--danger);white-space:nowrap;}
+.page{display:none;}
+.page.active{display:block;}
+.scrollbar-thin::-webkit-scrollbar{width:4px;}
+.scrollbar-thin::-webkit-scrollbar-track{background:transparent;}
+.scrollbar-thin::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+@media(max-width:768px){
+  .layout{flex-direction:column;}
+  .sidebar{width:100%;min-width:unset;height:auto;position:relative;top:0;}
+  .sidebar-list{max-height:180px;}
+  .record-item{grid-template-columns:80px 1fr 28px;}
+  .record-sub,.record-cost{display:none;}
+  .form-row{grid-template-columns:1fr;}
+  .bay-actions{gap:4px;}
+  .btn-sm{font-size:11px;padding:5px 9px;}
+  .status-cards{grid-template-columns:1fr 1fr;}
+  .recent-item{grid-template-columns:24px 70px 1fr auto;}
+  .ri-bay{display:none;}
+}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="header-title">
+    <div class="header-logo">&#9971;</div>
+    <div><h1>온앤오프 장비 관리</h1><div class="header-sub">마포대로 204 · 44타석</div></div>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-ghost btn-sm" onclick="showPage('recent')">📋 최근이력</button>
+    <button class="btn btn-ghost btn-sm" onclick="loadFromCloud()">🔄 새로고침</button>
+    <button class="btn btn-primary btn-sm" onclick="showPage('dashboard')">🏠 대시보드</button>
+  </div>
+</div>
+<div id="loadingBar" style="display:none;position:fixed;top:60px;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent2));z-index:200;"></div>
+
+<div class="layout">
+  <div class="sidebar scrollbar-thin">
+    <div class="sidebar-tabs">
+      <div class="sidebar-tab active" onclick="setSidebarTab('all')" id="tab-all">전체</div>
+      <div class="sidebar-tab t-fault" onclick="setSidebarTab('fault')" id="tab-fault">🔴 사용불가</div>
+      <div class="sidebar-tab t-caution" onclick="setSidebarTab('caution')" id="tab-caution">🟡 주의</div>
+    </div>
+    <div class="sidebar-search"><input type="text" placeholder="타석 검색…" id="baySearch" oninput="renderSidebar()"></div>
+    <div class="sidebar-list scrollbar-thin" id="sidebarList"></div>
+  </div>
+
+  <div class="main">
+    <!-- Dashboard -->
+    <div class="page active" id="page-dashboard">
+      <div class="dash-header">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <div><h2>장비 현황</h2><p id="dashSubtitle"></p></div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-green btn-sm" onclick="openBulkClean('gdrclean')">🧹 GDR 일괄 청소</button>
+            <button class="btn btn-purple btn-sm" onclick="openBulkClean('filter')">🔵 필터 일괄 청소</button>
+          </div>
+        </div>
+      </div>
+      <div class="status-cards">
+        <div class="sc sc-fault" onclick="togglePanel('fault')">
+          <div class="sc-label">🔴 사용불가</div>
+          <div class="sc-value" id="cntFault">0</div>
+          <div class="sc-sub">클릭하면 타석 보기</div>
+        </div>
+        <div class="sc sc-caution" onclick="togglePanel('caution')">
+          <div class="sc-label">🟡 주의사용</div>
+          <div class="sc-value" id="cntCaution">0</div>
+          <div class="sc-sub">클릭하면 타석 보기</div>
+        </div>
+        <div class="sc sc-normal">
+          <div class="sc-label">✅ 정상</div>
+          <div class="sc-value" id="cntNormal">0</div>
+          <div class="sc-sub">정상 운영 타석</div>
+        </div>
+      </div>
+      <div class="status-panel" id="panel-fault">
+        <div class="status-panel-header">
+          <span style="font-weight:700;color:var(--danger)">🔴 사용불가 타석</span>
+          <button class="del-btn" onclick="togglePanel('fault')">✕</button>
+        </div>
+        <div class="status-panel-list" id="panelFaultList"></div>
+      </div>
+      <div class="status-panel" id="panel-caution">
+        <div class="status-panel-header">
+          <span style="font-weight:700;color:var(--warn)">🟡 주의사용 타석</span>
+          <button class="del-btn" onclick="togglePanel('caution')">✕</button>
+        </div>
+        <div class="status-panel-list" id="panelCautionList"></div>
+      </div>
+      <div class="ov-section-label" style="margin-top:24px;">전체 타석 — 클릭하면 이력 보기</div>
+      <div class="overview-grid" id="overviewGrid"></div>
+      <!-- 최근 이력 대시보드 인라인 -->
+      <div style="margin-top:28px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <div class="ov-section-label" style="margin:0">📋 최근 변경 이력</div>
+          <button class="btn btn-ghost btn-sm" onclick="showPage('recent')">전체 보기 →</button>
+        </div>
+        <div class="section"><div id="dashRecentList"></div></div>
+      </div>
+    </div>
+
+    <!-- Bay Detail -->
+    <div class="page" id="page-bay">
+      <div class="bay-header">
+        <div class="bay-title">
+          <div class="bay-icon" id="bayIcon">🖥️</div>
+          <div><h2 id="bayDetailTitle"></h2><p id="bayDetailSub"></p></div>
+        </div>
+        <div class="bay-actions">
+          <button class="btn btn-sm btn-secondary" onclick="showPage('dashboard')">← 뒤로</button>
+          <button class="btn btn-sm btn-fault" onclick="openModal('fault')">⚠️ 고장 등록</button>
+          <button class="btn btn-sm btn-primary" onclick="openModal('as')">🔧 AS 등록</button>
+          <button class="btn btn-sm btn-green" onclick="openModal('gdrclean')">🧹 GDR 클리닝</button>
+          <button class="btn btn-sm btn-purple" onclick="openModal('proj')">📽️ 프로젝터</button>
+          <button class="btn btn-sm btn-warn" onclick="openModal('mat')">🟫 매트관리</button>
+        </div>
+      </div>
+      <div id="statusBanner"></div>
+      <div class="stats-row" id="bayStats"></div>
+      <div class="section" id="sectionGDR">
+        <div class="section-header">
+          <div class="section-title"><span class="section-dot dot-blue"></span>GDR 고장 · AS 이력</div>
+          <span id="gdrCount" style="font-size:12px;color:var(--text2)"></span>
+        </div>
+        <div id="gdrRecords"></div>
+      </div>
+      <div class="section">
+        <div class="section-header">
+          <div class="section-title"><span class="section-dot dot-green"></span>GDR 클리닝 이력</div>
+          <span id="gdrCleanCount" style="font-size:12px;color:var(--text2)"></span>
+        </div>
+        <div id="gdrCleanRecords"></div>
+      </div>
+      <div class="section" id="secProj">
+        <div class="section-header">
+          <div class="section-title"><span class="section-dot dot-purple"></span>프로젝터 이력</div>
+          <span id="projCount" style="font-size:12px;color:var(--text2)"></span>
+        </div>
+        <div id="projRecords"></div>
+      </div>
+      <div class="section">
+        <div class="section-header">
+          <div class="section-title"><span class="section-dot dot-yellow"></span>매트 관리 이력</div>
+          <span id="matCount" style="font-size:12px;color:var(--text2)"></span>
+        </div>
+        <div id="matRecords"></div>
+      </div>
+    </div>
+
+    <!-- Recent History -->
+    <div class="page" id="page-recent">
+      <div class="bay-header">
+        <div class="bay-title">
+          <div class="bay-icon">📋</div>
+          <div><h2>최근 변경 이력</h2><p>전체 타석 최근 50건</p></div>
+        </div>
+        <button class="btn btn-sm btn-secondary" onclick="showPage('dashboard')">← 뒤로</button>
+      </div>
+      <div class="filter-btns">
+        <button class="filt-btn active" onclick="setRecentFilter('all',this)">전체</button>
+        <button class="filt-btn" onclick="setRecentFilter('fault',this)">고장/AS</button>
+        <button class="filt-btn" onclick="setRecentFilter('proj',this)">프로젝터</button>
+        <button class="filt-btn" onclick="setRecentFilter('gdrClean',this)">GDR클리닝</button>
+        <button class="filt-btn" onclick="setRecentFilter('mat',this)">매트</button>
+        <button class="filt-btn" id="filtDelBtn" onclick="toggleDeleted(this)">🗑️ 삭제이력 포함</button>
+      </div>
+      <div class="section"><div id="recentList"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Main Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modalTitle"></h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <!-- 고장 등록 -->
+      <div id="formFault" style="display:none">
+        <div class="form-group">
+          <label class="form-label">타석 상태</label>
+          <div class="as-toggle">
+            <button type="button" class="as-toggle-btn" id="ftUnusable" onclick="setFaultType('unusable')">🔴 사용불가</button>
+            <button type="button" class="as-toggle-btn" id="ftCaution" onclick="setFaultType('caution')">🟡 주의사용</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">고장 장비 (복수선택 가능)</label>
+          <div class="equip-chips" id="equipChips">
+            <button type="button" class="equip-chip" onclick="toggleEquip(this,'GDR')">GDR</button>
+            <button type="button" class="equip-chip" onclick="toggleEquip(this,'오토티업')">오토티업</button>
+            <button type="button" class="equip-chip" onclick="toggleEquip(this,'프로젝터')">프로젝터</button>
+            <button type="button" class="equip-chip" onclick="toggleEquip(this,'스크린')">스크린</button>
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label">날짜</label><input type="date" class="form-control" id="faultDate"></div>
+        <div class="form-group"><label class="form-label">고장 증상 / 문제 내용</label><textarea class="form-control" id="faultSymptom" placeholder="예) 센서 인식 안됨, 화면 꺼짐…"></textarea></div>
+        <div class="form-group"><label class="form-label">메모 (보류 사유 등)</label><input type="text" class="form-control" id="faultNote" placeholder="예) 출장비로 보류, 다음 정기 AS 때 처리 예정"></div>
+      </div>
+      <!-- AS 등록 -->
+      <div id="formAS" style="display:none">
+        <div class="form-group"><label class="form-label">날짜</label><input type="date" class="form-control" id="asRegDate"></div>
+        <div class="form-group"><label class="form-label">AS 내용 / 증상</label><textarea class="form-control" id="asRegSymptom" placeholder="예) 센서 교체, 소프트웨어 재설치…"></textarea></div>
+        <div class="form-group"><label class="form-label">처리 상세</label><textarea class="form-control" id="asRegAction" placeholder="예) 기사 방문, 부품 교체 내역…"></textarea></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">비용 (원)</label><input type="number" class="form-control" id="asRegCost" placeholder="0"></div>
+          <div class="form-group"><label class="form-label">담당 기사 / 업체</label><input type="text" class="form-control" id="asRegWorker" placeholder="이름 또는 업체명"></div>
+        </div>
+        <div class="form-group"><label class="form-label">메모</label><input type="text" class="form-control" id="asRegNote" placeholder="추가 메모 (선택)"></div>
+        <div class="form-group">
+          <label class="form-label">AS 완료 여부</label>
+          <div class="as-toggle">
+            <button type="button" class="as-toggle-btn sel-yes" id="toggleYes" onclick="setAsToggle(true)">✅ AS 완료 (정상 전환)</button>
+            <button type="button" class="as-toggle-btn" id="toggleNo" onclick="setAsToggle(false)">🔧 AS 진행중</button>
+          </div>
+        </div>
+      </div>
+      <!-- GDR 클리닝 -->
+      <div id="formGDRClean" style="display:none">
+        <div class="form-group"><label class="form-label">날짜</label><input type="date" class="form-control" id="gdrCleanDate"></div>
+        <div class="form-group"><label class="form-label">클리닝 내용</label><textarea class="form-control" id="gdrCleanDesc" placeholder="예) 에어건 먼지 제거, 팬 클리닝…"></textarea></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">비용 (원)</label><input type="number" class="form-control" id="gdrCleanCost" placeholder="0"></div>
+          <div class="form-group"><label class="form-label">담당자</label><input type="text" class="form-control" id="gdrCleanWorker" placeholder="이름 (선택)"></div>
+        </div>
+        <div class="form-group"><label class="form-label">메모</label><input type="text" class="form-control" id="gdrCleanNote" placeholder="추가 메모 (선택)"></div>
+      </div>
+      <!-- 프로젝터 -->
+      <div id="formProj" style="display:none">
+        <div class="form-group"><label class="form-label">날짜</label><input type="date" class="form-control" id="projDate"></div>
+        <div class="form-group">
+          <label class="form-label">이력 유형</label>
+          <select class="form-control form-select" id="projType" onchange="onProjTypeChange()">
+            <option value="lamp">💡 램프 교체</option>
+            <option value="bright">🔆 밝기 변경</option>
+            <option value="filter">🔵 필터 청소</option>
+            <option value="as">🔧 AS / 수리</option>
+          </select>
+        </div>
+        <div id="projLampFields">
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">램프 제조사/모델</label><input type="text" class="form-control" id="projLampModel" placeholder="예) Epson ELPLP78"></div>
+            <div class="form-group"><label class="form-label">교체 전 누적시간 (h)</label><input type="number" class="form-control" id="projLampHours" placeholder="예) 3500"></div>
+          </div>
+        </div>
+        <div id="projBrightFields" style="display:none">
+          <div class="form-group">
+            <label class="form-label">현재 밝기 상태</label>
+            <div class="as-toggle">
+              <button type="button" class="as-toggle-btn sel-yes" id="brightJeoljeon" onclick="setBrightness('절전')">🌙 절전</button>
+              <button type="button" class="as-toggle-btn" id="brightIlban" onclick="setBrightness('일반')">☀️ 일반</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label">처리 내용</label><textarea class="form-control" id="projAction" placeholder="처리 내용을 입력하세요…"></textarea></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">비용 (원)</label><input type="number" class="form-control" id="projCost" placeholder="0"></div>
+          <div class="form-group"><label class="form-label">담당자</label><input type="text" class="form-control" id="projWorker" placeholder="이름 또는 업체명"></div>
+        </div>
+        <div class="form-group"><label class="form-label">메모</label><input type="text" class="form-control" id="projNote" placeholder="추가 메모 (선택)"></div>
+      </div>
+      <!-- 매트관리 -->
+      <div id="formMat" style="display:none">
+        <div class="form-group"><label class="form-label">날짜</label><input type="date" class="form-control" id="matDate"></div>
+        <div class="form-group">
+          <label class="form-label">작업 유형</label>
+          <select class="form-control form-select" id="matType">
+            <option value="position">🟫 타석 매트 위치 조정</option>
+            <option value="replace">🔄 아이언 매트 교체</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">메모</label><input type="text" class="form-control" id="matNote" placeholder="추가 메모 (선택)"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">취소</button>
+      <button class="btn btn-primary" id="modalSaveBtn" onclick="saveRecord()">💾 저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- AS Complete Modal -->
+<div class="modal-overlay" id="asCompleteModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>✅ AS 완료 처리</h3>
+      <button class="modal-close" onclick="closeAsCompleteModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="info-box info-blue">저장 후 해당 고장 항목이 AS완료 상태로 전환됩니다.</div>
+      <div class="form-group"><label class="form-label">AS 완료 날짜</label><input type="date" class="form-control" id="acDate"></div>
+      <div class="form-group"><label class="form-label">고장 증상 (참고)</label><input type="text" class="form-control" id="acSymptomRef" readonly style="color:var(--text2)"></div>
+      <div class="form-group"><label class="form-label">AS 처리 내용</label><textarea class="form-control" id="acAction" placeholder="예) 기사 방문, 센서 교체…"></textarea></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">비용 (원)</label><input type="number" class="form-control" id="acCost" placeholder="0"></div>
+        <div class="form-group"><label class="form-label">담당 기사 / 업체</label><input type="text" class="form-control" id="acWorker" placeholder="이름 또는 업체명"></div>
+      </div>
+      <div class="form-group"><label class="form-label">메모</label><input type="text" class="form-control" id="acNote" placeholder="추가 메모 (선택)"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeAsCompleteModal()">취소</button>
+      <button class="btn btn-primary" onclick="saveAsComplete()">✅ AS 완료 저장</button>
+    </div>
+  </div>
+</div>
+<!-- 수정 모달 -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="editModalTitle">✏️ 이력 수정</h3>
+      <button class="modal-close" onclick="closeEditModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <!-- 고장 수정 -->
+      <div id="editFormFault" style="display:none">
+        <div class="form-group">
+          <label class="form-label">타석 상태</label>
+          <div class="as-toggle">
+            <button type="button" class="as-toggle-btn" id="eftUnusable" onclick="setEditFaultType('unusable')">🔴 사용불가</button>
+            <button type="button" class="as-toggle-btn" id="eftCaution" onclick="setEditFaultType('caution')">🟡 주의사용</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">고장 장비</label>
+          <div class="equip-chips" id="editEquipChips">
+            <button type="button" class="equip-chip" onclick="toggleEditEquip(this,'GDR')">GDR</button>
+            <button type="button" class="equip-chip" onclick="toggleEditEquip(this,'오토티업')">오토티업</button>
+            <button type="button" class="equip-chip" onclick="toggleEditEquip(this,'프로젝터')">프로젝터</button>
+            <button type="button" class="equip-chip" onclick="toggleEditEquip(this,'스크린')">스크린</button>
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label">날짜</label><input type="date" class="form-control" id="editFaultDate"></div>
+        <div class="form-group"><label class="form-label">고장 증상</label><textarea class="form-control" id="editFaultSymptom"></textarea></div>
+        <div class="form-group"><label class="form-label">메모</label><input type="text" class="form-control" id="editFaultNote"></div>
+        <div class="form-group"><label class="form-label">상태</label>
+          <select class="form-control form-select" id="editFaultStatus">
+            <option value="고장대기">고장대기</option>
+            <option value="AS중">AS중</option>
+            <option value="AS완료">AS완료</option>
+          </select>
+        </div>
+      </div>
+      <!-- GDR 클리닝 수정 -->
+      <div id="editFormGDRClean" style="display:none">
+        <div class="form-group"><label class="form-label">날짜</label><input type="date" class="form-control" id="editGdrCleanDate"></div>
+        <div class="form-group"><label class="form-label">클리닝 내용</label><textarea class="form-control" id="editGdrCleanDesc"></textarea></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">비용 (원)</label><input type="number" class="form-control" id="editGdrCleanCost"></div>
+          <div class="form-group"><label class="form-label">담당자</label><input type="text" class="form-control" id="editGdrCleanWorker"></div>
+        </div>
+        <div class="form-group"><label class="form-label">메모</label><input type="text" class="form-control" id="editGdrCleanNote"></div>
+      </div>
+      <!-- 프로젝터 수정 -->
+      <div id="editFormProj" style="display:none">
+        <div class="form-group"><label class="form-label">날짜</label><input type="date" class="form-control" id="editProjDate"></div>
+        <div class="form-group">
+          <label class="form-label">이력 유형</label>
+          <select class="form-control form-select" id="editProjType" onchange="onEditProjTypeChange()">
+            <option value="lamp">💡 램프 교체</option>
+            <option value="bright">🔆 밝기 변경</option>
+            <option value="filter">🔵 필터 청소</option>
+            <option value="as">🔧 AS / 수리</option>
+          </select>
+        </div>
+        <div id="editProjLampFields">
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">램프 모델</label><input type="text" class="form-control" id="editProjLampModel"></div>
+            <div class="form-group"><label class="form-label">누적시간 (h)</label><input type="number" class="form-control" id="editProjLampHours"></div>
+          </div>
+        </div>
+        <div id="editProjBrightFields" style="display:none">
+          <div class="form-group">
+            <label class="form-label">밝기 상태</label>
+            <div class="as-toggle">
+              <button type="button" class="as-toggle-btn" id="editBrightJel" onclick="setEditBrightness('절전')">🌙 절전</button>
+              <button type="button" class="as-toggle-btn" id="editBrightIlb" onclick="setEditBrightness('일반')">☀️ 일반</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label">처리 내용</label><textarea class="form-control" id="editProjAction"></textarea></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">비용 (원)</label><input type="number" class="form-control" id="editProjCost"></div>
+          <div class="form-group"><label class="form-label">담당자</label><input type="text" class="form-control" id="editProjWorker"></div>
+        </div>
+        <div class="form-group"><label class="form-label">메모</label><input type="text" class="form-control" id="editProjNote"></div>
+      </div>
+      <!-- 매트 수정 -->
+      <div id="editFormMat" style="display:none">
+        <div class="form-group"><label class="form-label">날짜</label><input type="date" class="form-control" id="editMatDate"></div>
+        <div class="form-group">
+          <label class="form-label">작업 유형</label>
+          <select class="form-control form-select" id="editMatType">
+            <option value="position">🟫 타석 매트 위치 조정</option>
+            <option value="replace">🔄 아이언 매트 교체</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">메모</label><input type="text" class="form-control" id="editMatNote"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeEditModal()">취소</button>
+      <button class="btn btn-primary" onclick="saveEdit()">💾 수정 저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 일괄 청소 모달 -->
+<div class="modal-overlay" id="bulkCleanModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="bulkCleanTitle">🧹 일괄 청소 등록</h3>
+      <button class="modal-close" onclick="closeBulkClean()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group"><label class="form-label">날짜</label><input type="date" class="form-control" id="bulkCleanDate"></div>
+      <div class="form-group"><label class="form-label">내용</label><input type="text" class="form-control" id="bulkCleanDesc" placeholder="예) 에어건 클리닝, 필터 교체…"></div>
+      <div class="form-group"><label class="form-label">담당자</label><input type="text" class="form-control" id="bulkCleanWorker" placeholder="이름 (선택)"></div>
+      <div class="form-group">
+        <label class="form-label">청소할 타석 선택</label>
+        <div class="bay-sel-all">
+          <button class="btn btn-ghost btn-sm" onclick="selectAllBays(true)">전체 선택</button>
+          <button class="btn btn-ghost btn-sm" onclick="selectAllBays(false)">전체 해제</button>
+          <span style="font-size:12px;color:var(--text2);margin-left:4px;" id="selectedCount">0타석 선택됨</span>
+        </div>
+        <div class="bay-select-grid" id="baySelectGrid"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeBulkClean()">취소</button>
+      <button class="btn btn-primary" onclick="saveBulkClean()">💾 일괄 저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const TOTAL=44;
+let currentBay=null,currentModal='',sidebarTab='all',pendingFaultIdx=null,asIsComplete=true;
+let selFaultType='unusable';
+let selEquip=new Set();
+let recentFilter='all';
+let showDeleted=false;
+
+// ★ Apps Script URL ★
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby7UlIouWSYRlw-D0-OiG9FC2EwG03tocPDEYkhcrhTkSkWuLKtT8Hnk2OuJqIxdWa6nQ/exec';
+let _db = {};
+function getDB(){return _db;}
+function setDB(data){_db=data||{};}
+function getBay(n){
+  const key=String(n);
+  if(!_db[key])_db[key]={name:`${n}번 타석`,faults:[],gdrClean:[],proj:[],mat:[],deletedLog:[]};
+  ['faults','gdrClean','proj','mat','deletedLog'].forEach(k=>{if(!_db[key][k])_db[key][k]=[];});
+  return _db[key];
+}
+async function saveBay(n,data){
+  _db[String(n)]=data;
+  showLoading(true);
+  try{ await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify({action:'saveBay',bay:String(n),data})}); }
+  catch(e){toast('저장 중 네트워크 오류','err');}
+  showLoading(false);
+}
+async function loadFromCloud(){
+  showLoading(true);
+  try{
+    const res=await fetch(SCRIPT_URL);
+    const json=await res.json();
+    if(json.ok){setDB(json.db);renderSidebar();renderDashboard();}
+    else toast('데이터 불러오기 실패: '+json.error,'err');
+  }catch(e){toast('네트워크 오류.','err');}
+  showLoading(false);
+}
+function showLoading(show){document.getElementById('loadingBar').style.display=show?'block':'none';}
+function saveDB(db){Object.keys(db).forEach(k=>saveBay(k,db[k]));}
+
+// ── Status ──
+function getBayStatus(bay){
+  const pf=(bay.faults||[]).filter(r=>r.status!=='AS완료');
+  if(!pf.length)return'normal';
+  if(pf.some(r=>r.faultType==='unusable'))return'fault';
+  return'caution';
+}
+function pendingFaults(bay){return(bay.faults||[]).filter(r=>r.status!=='AS완료');}
+
+// ── Proj helpers ──
+function getLastLampDate(proj){const r=[...proj].filter(x=>x.type==='lamp').pop();return r?r.date:null;}
+function getLastFilterDate(proj){const r=[...proj].filter(x=>x.type==='filter').pop();return r?r.date:null;}
+function getCurrentBrightness(proj){const r=[...proj].filter(x=>x.type==='bright').pop();return r?(r.brightAfter||'절전'):'절전';}
+
+// ── Pages ──
+function showPage(page,bayNum){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  if(page==='dashboard')renderDashboard();
+  if(page==='bay'&&bayNum){currentBay=bayNum;renderBayDetail(bayNum);}
+  if(page==='recent')renderRecent();
+}
+
+// ── Sidebar ──
+function setSidebarTab(tab){
+  sidebarTab=tab;
+  ['all','fault','caution'].forEach(t=>document.getElementById('tab-'+t)?.classList.toggle('active',t===tab));
+  renderSidebar();
+}
+function renderSidebar(){
+  const q=(document.getElementById('baySearch').value||'').toLowerCase();
+  const db=getDB();let html='';
+  for(let i=1;i<=TOTAL;i++){
+    const bay=db[String(i)]||{};
+    const name=bay.name||`${i}번 타석`;
+    if(q&&!String(i).includes(q)&&!name.toLowerCase().includes(q))continue;
+    const st=getBayStatus(bay);
+    if(sidebarTab==='fault'&&st!=='fault')continue;
+    if(sidebarTab==='caution'&&st!=='caution')continue;
+    const pf=pendingFaults(bay);
+    const last=(bay.faults||[]).slice(-1)[0];
+    const cls=st==='fault'?' s-fault':st==='caution'?' s-caution':'';
+    html+=`<div class="bay-item${currentBay===i?' active':''}${cls}" onclick="showPage('bay',${i})">
+      <div class="bay-num">${String(i).padStart(2,'0')}</div>
+      <div class="bay-info"><div class="bay-name">${name}</div><div class="bay-last">${last?last.date:'이력 없음'}</div></div>
+      <div class="bay-badges">
+        ${st==='fault'?'<span class="badge badge-fault">사용불가</span>':''}
+        ${st==='caution'?'<span class="badge badge-caution">주의사용</span>':''}
+      </div>
+    </div>`;
+  }
+  if(!html)html='<div style="padding:24px;text-align:center;color:var(--text2);font-size:12px;">해당 타석 없음</div>';
+  document.getElementById('sidebarList').innerHTML=html;
+}
+
+// ── Dashboard ──
+function togglePanel(type){document.getElementById('panel-'+type).classList.toggle('open');}
+function renderDashboard(){
+  const db=getDB();
+  let cF=0,cC=0,cN=0;
+  const fBays=[],cBays=[];
+  for(let i=1;i<=TOTAL;i++){
+    const bay=db[String(i)]||{};
+    const st=getBayStatus(bay);
+    if(st==='fault'){cF++;fBays.push(i);}
+    else if(st==='caution'){cC++;cBays.push(i);}
+    else cN++;
+  }
+  document.getElementById('cntFault').textContent=cF;
+  document.getElementById('cntCaution').textContent=cC;
+  document.getElementById('cntNormal').textContent=cN;
+  document.getElementById('panelFaultList').innerHTML=fBays.length
+    ?fBays.map(i=>`<div class="sp-chip c-fault" onclick="showPage('bay',${i})">${String(i).padStart(2,'0')}번</div>`).join('')
+    :'<span style="font-size:13px;color:var(--text2)">해당 없음</span>';
+  document.getElementById('panelCautionList').innerHTML=cBays.length
+    ?cBays.map(i=>`<div class="sp-chip c-caution" onclick="showPage('bay',${i})">${String(i).padStart(2,'0')}번</div>`).join('')
+    :'<span style="font-size:13px;color:var(--text2)">해당 없음</span>';
+  let grid='';
+  for(let i=1;i<=TOTAL;i++){
+    const bay=db[String(i)]||{};
+    const st=getBayStatus(bay);
+    const proj=bay.proj||[];
+    const asCount=(bay.faults||[]).filter(r=>r.status==='AS완료').length;
+    const lastLamp=getLastLampDate(proj);
+    const lastFilter=getLastFilterDate(proj);
+    const brightness=getCurrentBrightness(proj);
+    const brightCls=brightness==='절전'?'v-ok':'v-yellow';
+    const brightBadge=brightness==='절전'
+      ?'<span class="bright-badge bright-jel">절전</span>'
+      :'<span class="bright-badge bright-ilb">일반</span>';
+    const lastGdrClean=(bay.gdrClean||[]).slice(-1)[0]?.date||null;
+    const cardCls=st==='fault'?' c-fault':st==='caution'?' c-caution':'';
+    const stBadge=st==='fault'?'<span class="badge badge-fault">사용불가</span>':st==='caution'?'<span class="badge badge-caution">주의사용</span>':'';
+    // 미처리 고장 사유 첫 번째
+    const pendingList=(bay.faults||[]).filter(r=>r.status!=='AS완료');
+    const faultReason=pendingList.length
+      ? pendingList.map(r=>(r.equip?`[${r.equip}] `:'')+r.symptom).filter(Boolean).join(', ')
+      : '';
+    const faultReasonColor=st==='fault'?'var(--danger)':st==='caution'?'#f97316':'';
+    grid+=`<div class="ov-card${cardCls}" onclick="showPage('bay',${i})">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div class="oc-num">${String(i).padStart(2,'0')}</div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">${stBadge}${brightBadge}</div>
+      </div>
+      ${faultReason?`<div style="font-size:11px;color:${faultReasonColor};margin-top:5px;font-weight:600;line-height:1.4">${faultReason}</div>`:''}
+      <div class="oc-rows" style="margin-top:${faultReason?'8px':'10px'}">
+        <div class="oc-row"><span class="oc-row-label">AS 건수</span><span class="oc-row-val">${asCount}건</span></div>
+        <div class="oc-row"><span class="oc-row-label">램프 교체</span><span class="oc-row-val${lastLamp?' v-ok':''}">${lastLamp||'없음'}</span></div>
+        <div class="oc-row"><span class="oc-row-label">필터 청소</span><span class="oc-row-val${lastFilter?' v-ok':''}">${lastFilter||'없음'}</span></div>
+        <div class="oc-row"><span class="oc-row-label">GDR 클리닝</span><span class="oc-row-val${lastGdrClean?' v-ok':''}">${lastGdrClean||'없음'}</span></div>
+      </div>
+    </div>`;
+  }
+  document.getElementById('overviewGrid').innerHTML=grid;
+  document.getElementById('dashSubtitle').textContent=`총 ${TOTAL}타석 · ${new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'})}`;
+  // 대시보드 최근이력 (최근 10건)
+  renderRecentInline(10);
+}
+
+// ── Bay Detail ──
+function renderBayDetail(n){
+  const bay=getBay(n);
+  const st=getBayStatus(bay);
+  const isFault=st==='fault',isCaution=st==='caution';
+  document.getElementById('bayDetailTitle').textContent=bay.name||`${n}번 타석`;
+  document.getElementById('bayDetailSub').textContent=`타석 ${n}번 · ${isFault?'🔴 사용불가':isCaution?'🟡 주의사용':'✅ 정상 운영중'}`;
+  const icon=document.getElementById('bayIcon');
+  icon.textContent=isFault?'🔴':isCaution?'🟡':'🖥️';
+  icon.className='bay-icon'+(isFault?' fault':isCaution?' caution':'');
+  const pf=pendingFaults(bay);
+  if(pf.length){
+    document.getElementById('statusBanner').innerHTML=`
+      <div class="status-banner ${isFault?'b-fault':'b-caution'}">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font-size:20px">${isFault?'🚨':'⚠️'}</span>
+          <div>
+            <strong style="color:${isFault?'var(--danger)':'var(--warn)'}">${isFault?'사용불가':'주의사용'} · 미처리 ${pf.length}건</strong>
+            <p style="font-size:12px;color:var(--text2);margin-top:2px">${pf.map(r=>(r.equip?'['+r.equip+'] ':'')+r.symptom).filter(Boolean).join(' / ')}</p>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--text2)">아래에서 <strong style="color:var(--accent)">AS완료 처리</strong> 버튼을 누르세요</div>
+      </div>`;
+  } else document.getElementById('statusBanner').innerHTML='';
+
+  const faults=bay.faults||[],gdrClean=bay.gdrClean||[],proj=bay.proj||[],mat=bay.mat||[];
+  const totalCost=faults.reduce((s,r)=>s+Number(r.asCost||0),0)+gdrClean.reduce((s,r)=>s+Number(r.cost||0),0)+proj.reduce((s,r)=>s+Number(r.cost||0),0);
+  const lastLamp=getLastLampDate(proj),lastFilter=getLastFilterDate(proj),brightness=getCurrentBrightness(proj);
+  const brightColor=brightness==='절전'?'var(--accent2)':'var(--warn)';
+  document.getElementById('bayStats').innerHTML=`
+    <div class="stat-card clickable${isFault?' fault-stat':isCaution?' caution-stat':''}" onclick="openModal('fault')">
+      <div class="stat-label">현재 상태</div>
+      <div class="stat-value" style="font-size:15px;color:${isFault?'var(--danger)':isCaution?'var(--warn)':'var(--accent2)'}">${isFault?'사용불가':isCaution?'주의사용':'정상'}</div>
+      <div class="stat-sub">${pf.length?pf.length+'건 미처리 →':'고장 등록 →'}</div>
+    </div>
+    <div class="stat-card clickable" onclick="openModal('as')">
+      <div class="stat-label">AS 완료 건수</div>
+      <div class="stat-value" style="color:var(--accent)">${faults.filter(r=>r.status==='AS완료').length}</div>
+      <div class="stat-sub">전체 ${faults.length}건 · AS 등록 →</div>
+    </div>
+    <div class="stat-card clickable" onclick="openModalDirect('proj','lamp')">
+      <div class="stat-label">램프 교체</div>
+      <div class="stat-value" style="color:#8b5cf6;font-size:14px">${lastLamp||'없음'}</div>
+      <div class="stat-sub">마지막 교체일 · 등록 →</div>
+    </div>
+    <div class="stat-card clickable" onclick="openModalDirect('proj','filter')">
+      <div class="stat-label">필터 청소</div>
+      <div class="stat-value" style="color:var(--accent2);font-size:14px">${lastFilter||'없음'}</div>
+      <div class="stat-sub">마지막 수행일 · 등록 →</div>
+    </div>
+    <div class="stat-card clickable" onclick="toggleBrightness()">
+      <div class="stat-label">램프 밝기</div>
+      <div class="stat-value" style="color:${brightColor};font-size:15px">${brightness}</div>
+      <div class="stat-sub">클릭하면 ${brightness==='절전'?'일반':'절전'}으로 전환 →</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">총 비용</div>
+      <div class="stat-value" style="color:var(--accent2);font-size:14px">${totalCost.toLocaleString()}</div>
+      <div class="stat-sub">원</div>
+    </div>
+  `;
+
+  // GDR 고장/AS
+  document.getElementById('gdrCount').textContent=`전체 ${faults.length}건 (완료 ${faults.filter(r=>r.status==='AS완료').length}건)`;
+  document.getElementById('sectionGDR').className='section'+((isFault||isCaution)?' fault-section':'');
+  document.getElementById('gdrRecords').innerHTML=faults.length
+    ?[...faults].map((r,origIdx)=>({r,origIdx})).reverse().map(({r,origIdx})=>{
+        const isActive=r.status!=='AS완료';
+        const stBadge=r.status==='AS완료'?'<span class="badge badge-ok">AS완료</span>'
+          :r.status==='AS중'?'<span class="badge badge-as">AS중</span>'
+          :r.faultType==='caution'?'<span class="badge badge-caution">주의사용</span>'
+          :'<span class="badge badge-fault">사용불가</span>';
+        const equipStr=r.equip?`<span style="font-size:10px;color:var(--warn);background:rgba(245,158,11,.15);padding:1px 5px;border-radius:3px;margin-right:4px">${r.equip}</span>`:'';
+        return `<div class="record-item${isActive?' fault-record':''}">
+          <div><div class="record-date">${r.date}</div><div style="margin-top:4px">${stBadge}</div></div>
+          <div><div class="record-main">${equipStr}${r.symptom||'-'}</div>${r.note?`<div style="font-size:11px;color:var(--text2);margin-top:2px">📝 ${r.note}</div>`:''}</div>
+          <div class="record-sub">${r.asAction||'<span style="color:var(--text3)">처리 전</span>'}${r.asWorker?`<br>담당: ${r.asWorker}`:''}${r.asDate?`<br>완료: ${r.asDate}`:''}</div>
+          <div class="record-cost">${Number(r.asCost||0)?Number(r.asCost).toLocaleString()+'원':'-'}</div>
+          <div class="record-actions-col">
+            ${isActive?`<button class="as-complete-btn" onclick="openAsCompleteModal(${origIdx})">AS완료 처리</button>`:''}
+            <button class="edit-btn" onclick="openEditModal('faults',${origIdx})">✏️</button>
+            <button class="del-btn" onclick="delRecord('faults',${origIdx})">✕</button>
+          </div>
+        </div>`;
+      }).join('')
+    :'<div class="records-empty">등록된 고장/AS 이력이 없습니다</div>';
+
+  // GDR 클리닝
+  document.getElementById('gdrCleanCount').textContent=`${gdrClean.length}건`;
+  document.getElementById('gdrCleanRecords').innerHTML=gdrClean.length
+    ?[...gdrClean].map((r,origIdx)=>({r,origIdx})).reverse().map(({r,origIdx})=>{
+        return `<div class="record-item">
+          <div class="record-date">${r.date}</div>
+          <div><span class="type-badge tb-clean">🧹 GDR 클리닝</span>${r.desc?`<div class="record-main" style="margin-top:3px">${r.desc}</div>`:''}</div>
+          <div class="record-sub">${r.worker||'-'}${r.note?`<br>📝 ${r.note}`:''}</div>
+          <div class="record-cost">${r.cost?Number(r.cost).toLocaleString()+'원':'-'}</div>
+          <div class="record-actions-col">
+            <button class="edit-btn" onclick="openEditModal('gdrClean',${origIdx})">✏️</button>
+            <button class="del-btn" onclick="delRecord('gdrClean',${origIdx})">✕</button>
+          </div>
+        </div>`;
+      }).join('')
+    :'<div class="records-empty">등록된 클리닝 이력이 없습니다</div>';
+
+  // 프로젝터
+  document.getElementById('projCount').textContent=`${proj.length}건`;
+  document.getElementById('projRecords').innerHTML=proj.length
+    ?[...proj].map((r,origIdx)=>({r,origIdx})).reverse().map(({r,origIdx})=>{
+        const tl={lamp:'💡 램프교체',bright:'🔆 밝기변경',filter:'🔵 필터청소',as:'🔧 AS수리'}[r.type]||r.type;
+        const tc={lamp:'tb-lamp',bright:'tb-bright',filter:'tb-filter',as:'tb-as'}[r.type]||'';
+        let extra='';
+        if(r.type==='lamp'&&r.lampModel)extra=`<div style="font-size:11px;color:var(--text2);margin-top:2px">모델: ${r.lampModel}${r.lampHours?' · '+r.lampHours+'h':''}</div>`;
+        if(r.type==='bright')extra=`<div style="font-size:11px;color:var(--text2);margin-top:2px">→ ${r.brightAfter||'-'}</div>`;
+        return `<div class="record-item">
+          <div class="record-date">${r.date}</div>
+          <div><span class="type-badge ${tc}">${tl}</span>${extra}</div>
+          <div class="record-sub">${r.action||'-'}${r.worker?`<br>담당: ${r.worker}`:''}</div>
+          <div class="record-cost">${r.cost?Number(r.cost).toLocaleString()+'원':'-'}</div>
+          <div class="record-actions-col">
+            <button class="edit-btn" onclick="openEditModal('proj',${origIdx})">✏️</button>
+            <button class="del-btn" onclick="delRecord('proj',${origIdx})">✕</button>
+          </div>
+        </div>`;
+      }).join('')
+    :'<div class="records-empty">등록된 프로젝터 이력이 없습니다</div>';
+
+  // 매트
+  document.getElementById('matCount').textContent=`${mat.length}건`;
+  document.getElementById('matRecords').innerHTML=mat.length
+    ?[...mat].map((r,origIdx)=>({r,origIdx})).reverse().map(({r,origIdx})=>{
+        const tl={position:'🟫 타석 매트 위치 조정',replace:'🔄 아이언 매트 교체'}[r.type]||r.type;
+        return `<div class="record-item mat-item">
+          <div class="record-date">${r.date}</div>
+          <div><span class="type-badge tb-mat">${tl}</span>${r.note?`<div style="font-size:11px;color:var(--text2);margin-top:2px">📝 ${r.note}</div>`:''}</div>
+          <div class="record-actions-col">
+            <button class="edit-btn" onclick="openEditModal('mat',${origIdx})">✏️</button>
+            <button class="del-btn" onclick="delRecord('mat',${origIdx})">✕</button>
+          </div>
+        </div>`;
+      }).join('')
+    :'<div class="records-empty">등록된 매트 관리 이력이 없습니다</div>';
+
+  renderSidebar();
+}
+
+// ── Recent History ──
+function buildRecentItems(filter,inclDel){
+  const db=getDB();const items=[];
+  for(let i=1;i<=TOTAL;i++){
+    const bay=db[String(i)]||{};
+    const name=`${String(i).padStart(2,'0')}번`;
+    if(filter==='all'||filter==='fault')
+      (bay.faults||[]).forEach(r=>items.push({date:r.asDate||r.date,bayN:i,name,icon:'⚠️',content:`[${r.equip||'GDR'}] ${r.symptom||''}${r.asAction?' → '+r.asAction:''}`.trim(),deleted:false}));
+    if(filter==='all'||filter==='proj')
+      (bay.proj||[]).forEach(r=>{const tl={lamp:'램프교체',bright:'밝기변경',filter:'필터청소',as:'AS수리'}[r.type]||r.type;items.push({date:r.date,bayN:i,name,icon:'📽️',content:`[${tl}] ${r.action||''}`.trim(),deleted:false});});
+    if(filter==='all'||filter==='gdrClean')
+      (bay.gdrClean||[]).forEach(r=>items.push({date:r.date,bayN:i,name,icon:'🧹',content:`GDR클리닝 ${r.desc||''}`.trim(),deleted:false}));
+    if(filter==='all'||filter==='mat')
+      (bay.mat||[]).forEach(r=>{const tl={position:'매트위치조정',replace:'아이언매트교체'}[r.type]||r.type;items.push({date:r.date,bayN:i,name,icon:'🟫',content:tl,deleted:false});});
+    if(inclDel)
+      (bay.deletedLog||[]).forEach(r=>items.push({date:r.date,bayN:i,name,icon:'🗑️',content:r.content,deleted:true}));
+  }
+  items.sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  return items;
+}
+function recentItemHTML(r){
+  return `<div class="recent-item">
+    <div class="ri-icon">${r.icon}</div>
+    <div class="ri-date">${r.date||'-'}</div>
+    <div class="ri-bay" onclick="showPage('bay',${r.bayN})">${r.name}</div>
+    <div class="ri-content">${r.content}</div>
+    <div class="ri-tag${r.deleted?' deleted':''}">${r.deleted?'삭제됨':''}</div>
+  </div>`;
+}
+function renderRecentInline(limit){
+  const el=document.getElementById('dashRecentList');if(!el)return;
+  const items=buildRecentItems('all',false).slice(0,limit);
+  el.innerHTML=items.length?items.map(recentItemHTML).join(''):'<div class="records-empty">이력이 없습니다</div>';
+}
+function setRecentFilter(f,btn){
+  recentFilter=f;
+  document.querySelectorAll('.filt-btn').forEach(b=>b.id!=='filtDelBtn'&&b.classList.remove('active'));
+  btn.classList.add('active');
+  if(showDeleted)document.getElementById('filtDelBtn').classList.add('active');
+  renderRecent();
+}
+function toggleDeleted(btn){showDeleted=!showDeleted;btn.classList.toggle('active',showDeleted);renderRecent();}
+function renderRecent(){
+  const items=buildRecentItems(recentFilter,showDeleted).slice(0,50);
+  document.getElementById('recentList').innerHTML=items.length?items.map(recentItemHTML).join(''):'<div class="records-empty">이력이 없습니다</div>';
+}
+
+// ── Fault form ──
+function setFaultType(type){
+  selFaultType=type;
+  document.getElementById('ftUnusable').className='as-toggle-btn'+(type==='unusable'?' sel-fault':'');
+  document.getElementById('ftCaution').className='as-toggle-btn'+(type==='caution'?' sel-caution':'');
+}
+function toggleEquip(btn,name){
+  if(selEquip.has(name))selEquip.delete(name);else selEquip.add(name);
+  btn.classList.toggle('active',selEquip.has(name));
+}
+
+// ── Modal ──
+function setAsToggle(complete){
+  asIsComplete=complete;
+  document.getElementById('toggleYes').className='as-toggle-btn'+(complete?' sel-yes':'');
+  document.getElementById('toggleNo').className='as-toggle-btn'+(!complete?' sel-no':'');
+}
+function openModal(type){
+  currentModal=type;
+  ['formFault','formAS','formGDRClean','formProj','formMat'].forEach(id=>document.getElementById(id).style.display='none');
+  const fm={fault:'formFault',as:'formAS',gdrclean:'formGDRClean',proj:'formProj',mat:'formMat'};
+  document.getElementById(fm[type]).style.display='';
+  const titles={fault:'⚠️ 고장 등록',as:'🔧 AS 등록',gdrclean:'🧹 GDR 클리닝 등록',proj:'📽️ 프로젝터 이력 등록',mat:'🟫 매트 관리 등록'};
+  document.getElementById('modalTitle').textContent=titles[type];
+  const sb=document.getElementById('modalSaveBtn');
+  sb.className='btn '+(type==='fault'?'btn-danger':'btn-primary');
+  sb.textContent=type==='fault'?'⚠️ 고장 등록':'💾 저장';
+  const today=new Date().toISOString().slice(0,10);
+  if(type==='fault'){document.getElementById('faultDate').value=today;document.getElementById('faultSymptom').value='';document.getElementById('faultNote').value='';selFaultType='unusable';selEquip=new Set();setFaultType('unusable');document.querySelectorAll('.equip-chip').forEach(c=>c.classList.remove('active'));}
+  if(type==='as'){document.getElementById('asRegDate').value=today;document.getElementById('asRegSymptom').value='';document.getElementById('asRegAction').value='';document.getElementById('asRegCost').value='';document.getElementById('asRegWorker').value='';document.getElementById('asRegNote').value='';asIsComplete=true;setAsToggle(true);}
+  if(type==='gdrclean'){document.getElementById('gdrCleanDate').value=today;document.getElementById('gdrCleanDesc').value='';document.getElementById('gdrCleanCost').value='';document.getElementById('gdrCleanWorker').value='';document.getElementById('gdrCleanNote').value='';}
+  if(type==='proj'){document.getElementById('projDate').value=today;document.getElementById('projType').value='lamp';document.getElementById('projAction').value='';document.getElementById('projCost').value='';document.getElementById('projWorker').value='';document.getElementById('projNote').value='';document.getElementById('projLampModel').value='';document.getElementById('projLampHours').value='';setBrightness('절전');onProjTypeChange();}
+  if(type==='mat'){document.getElementById('matDate').value=today;document.getElementById('matType').value='position';document.getElementById('matNote').value='';}
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){document.getElementById('modal').classList.remove('open');}
+function openAsCompleteModal(idx){
+  pendingFaultIdx=idx;
+  const bay=getBay(currentBay);
+  const fault=bay.faults[idx];
+  document.getElementById('acDate').value=new Date().toISOString().slice(0,10);
+  document.getElementById('acSymptomRef').value=fault.symptom||'';
+  document.getElementById('acAction').value='';document.getElementById('acCost').value='';document.getElementById('acWorker').value='';document.getElementById('acNote').value='';
+  document.getElementById('asCompleteModal').classList.add('open');
+}
+function closeAsCompleteModal(){document.getElementById('asCompleteModal').classList.remove('open');pendingFaultIdx=null;}
+function saveAsComplete(){
+  if(pendingFaultIdx===null)return;
+  const bay=getBay(currentBay);
+  const fault=bay.faults[pendingFaultIdx];
+  fault.status='AS완료';fault.asDate=document.getElementById('acDate').value;
+  fault.asAction=document.getElementById('acAction').value.trim();fault.asCost=document.getElementById('acCost').value;
+  fault.asWorker=document.getElementById('acWorker').value.trim();fault.asNote=document.getElementById('acNote').value.trim();
+  saveBay(currentBay,bay).then(()=>{closeAsCompleteModal();renderBayDetail(currentBay);toast('AS 완료 처리되었습니다 ✓','ok');});
+}
+// 특정 타입이 선택된 상태로 모달 열기
+function openModalDirect(modalType, projType){
+  openModal(modalType);
+  if(modalType==='proj'&&projType){
+    document.getElementById('projType').value=projType;
+    onProjTypeChange();
+  }
+}
+
+// 램프 밝기 즉시 토글 저장
+function toggleBrightness(){
+  if(!currentBay) return;
+  const bay=getBay(currentBay);
+  const current=getCurrentBrightness(bay.proj||[]);
+  const newVal=current==='절전'?'일반':'절전';
+  const today=new Date().toISOString().slice(0,10);
+  bay.proj.push({date:today,type:'bright',action:`밝기 변경: ${current} → ${newVal}`,brightAfter:newVal,cost:'',worker:'',note:''});
+  saveBay(currentBay,bay);
+  renderBayDetail(currentBay);
+  toast(`램프 밝기 → ${newVal} 으로 변경됨 ✓`,'ok');
+}
+
+function setBrightness(val){
+  document.getElementById('brightJeoljeon').className='as-toggle-btn'+(val==='절전'?' sel-yes':'');
+  document.getElementById('brightIlban').className='as-toggle-btn'+(val==='일반'?' sel-no':'');
+  document.getElementById('brightJeoljeon').dataset.selected=val==='절전'?'1':'';
+  document.getElementById('brightIlban').dataset.selected=val==='일반'?'1':'';
+}
+function onProjTypeChange(){
+  const t=document.getElementById('projType').value;
+  document.getElementById('projLampFields').style.display=t==='lamp'?'':'none';
+  document.getElementById('projBrightFields').style.display=t==='bright'?'':'none';
+}
+function saveRecord(){
+  if(!currentBay)return;
+  const bay=getBay(currentBay);
+  if(currentModal==='fault'){
+    const symptom=document.getElementById('faultSymptom').value.trim();
+    if(!symptom){toast('고장 증상을 입력하세요','err');return;}
+    bay.faults.push({date:document.getElementById('faultDate').value,symptom,note:document.getElementById('faultNote').value.trim(),faultType:selFaultType,equip:[...selEquip].join(', '),status:'고장대기'});
+  } else if(currentModal==='as'){
+    const symptom=document.getElementById('asRegSymptom').value.trim();
+    if(!symptom){toast('내용을 입력하세요','err');return;}
+    const status=asIsComplete?'AS완료':'AS중';
+    const asDate=document.getElementById('asRegDate').value;
+    const pending=bay.faults.find(r=>r.status!=='AS완료');
+    if(pending){pending.asDate=asDate;pending.asAction=document.getElementById('asRegAction').value.trim();pending.asCost=document.getElementById('asRegCost').value;pending.asWorker=document.getElementById('asRegWorker').value.trim();pending.asNote=document.getElementById('asRegNote').value.trim();pending.status=status;}
+    else bay.faults.push({date:asDate,symptom,asAction:document.getElementById('asRegAction').value.trim(),asCost:document.getElementById('asRegCost').value,asWorker:document.getElementById('asRegWorker').value.trim(),asDate:asIsComplete?asDate:null,status,faultType:'unusable'});
+  } else if(currentModal==='gdrclean'){
+    bay.gdrClean.push({date:document.getElementById('gdrCleanDate').value,desc:document.getElementById('gdrCleanDesc').value.trim(),cost:document.getElementById('gdrCleanCost').value,worker:document.getElementById('gdrCleanWorker').value.trim(),note:document.getElementById('gdrCleanNote').value.trim()});
+  } else if(currentModal==='proj'){
+    const type=document.getElementById('projType').value;
+    const rec={date:document.getElementById('projDate').value,type,action:document.getElementById('projAction').value.trim(),cost:document.getElementById('projCost').value,worker:document.getElementById('projWorker').value.trim(),note:document.getElementById('projNote').value.trim()};
+    if(type==='lamp'){rec.lampModel=document.getElementById('projLampModel').value.trim();rec.lampHours=document.getElementById('projLampHours').value;}
+    if(type==='bright'){const brightVal=document.getElementById('brightIlban').dataset.selected?'일반':'절전';rec.brightAfter=brightVal;}
+    bay.proj.push(rec);
+  } else if(currentModal==='mat'){
+    bay.mat.push({date:document.getElementById('matDate').value,type:document.getElementById('matType').value,note:document.getElementById('matNote').value.trim()});
+  }
+  saveBay(currentBay,bay).then(()=>{closeModal();renderBayDetail(currentBay);toast('저장되었습니다 ✓','ok');});
+}
+
+// ── Delete ── (완전 수정: String 키 강제, 인덱스 유효성 검사)
+function delRecord(type,idx){
+  if(!confirm('이 이력을 삭제할까요?'))return;
+  const db=getDB();
+  const key=String(currentBay);
+  // 키/배열/인덱스 모두 유효성 확인
+  if(!db[key]){toast('타석 데이터를 찾을 수 없습니다','err');return;}
+  if(!Array.isArray(db[key][type])){toast('이력 데이터를 찾을 수 없습니다','err');return;}
+  if(idx<0||idx>=db[key][type].length){toast('삭제할 항목이 존재하지 않습니다','err');return;}
+  const deleted=db[key][type][idx];
+  if(!db[key].deletedLog)db[key].deletedLog=[];
+  const cm={
+    faults:`고장/AS: ${deleted.symptom||''}`,
+    gdrClean:`GDR클리닝: ${deleted.desc||''}`,
+    proj:`프로젝터[${deleted.type||''}]: ${deleted.action||''}`,
+    mat:`매트: ${deleted.type||''}`
+  };
+  db[key].deletedLog.push({date:new Date().toISOString().slice(0,10),content:cm[type]||'이력 삭제'});
+  db[key][type].splice(idx,1);
+  saveDB(db);
+  renderBayDetail(currentBay);
+  toast('삭제되었습니다','ok');
+}
+
+// ── 수정 모달 ──
+let editType='', editIdx=-1, editSelFaultType='unusable', editSelEquip=new Set();
+
+function openEditModal(type, idx){
+  editType=type; editIdx=idx;
+  const bay=getBay(currentBay);
+  const r=bay[type][idx];
+  if(!r) return;
+
+  ['editFormFault','editFormGDRClean','editFormProj','editFormMat'].forEach(id=>document.getElementById(id).style.display='none');
+  const titles={faults:'✏️ 고장/AS 수정',gdrClean:'✏️ GDR 클리닝 수정',proj:'✏️ 프로젝터 이력 수정',mat:'✏️ 매트 관리 수정'};
+  document.getElementById('editModalTitle').textContent=titles[type]||'✏️ 수정';
+
+  if(type==='faults'){
+    document.getElementById('editFormFault').style.display='';
+    document.getElementById('editFaultDate').value=r.date||'';
+    document.getElementById('editFaultSymptom').value=r.symptom||'';
+    document.getElementById('editFaultNote').value=r.note||'';
+    document.getElementById('editFaultStatus').value=r.status||'고장대기';
+    editSelFaultType=r.faultType||'unusable';
+    setEditFaultType(editSelFaultType);
+    editSelEquip=new Set(r.equip?r.equip.split(', ').filter(Boolean):[]);
+    document.querySelectorAll('#editEquipChips .equip-chip').forEach(c=>c.classList.toggle('active',editSelEquip.has(c.textContent)));
+  } else if(type==='gdrClean'){
+    document.getElementById('editFormGDRClean').style.display='';
+    document.getElementById('editGdrCleanDate').value=r.date||'';
+    document.getElementById('editGdrCleanDesc').value=r.desc||'';
+    document.getElementById('editGdrCleanCost').value=r.cost||'';
+    document.getElementById('editGdrCleanWorker').value=r.worker||'';
+    document.getElementById('editGdrCleanNote').value=r.note||'';
+  } else if(type==='proj'){
+    document.getElementById('editFormProj').style.display='';
+    document.getElementById('editProjDate').value=r.date||'';
+    document.getElementById('editProjType').value=r.type||'lamp';
+    document.getElementById('editProjAction').value=r.action||'';
+    document.getElementById('editProjCost').value=r.cost||'';
+    document.getElementById('editProjWorker').value=r.worker||'';
+    document.getElementById('editProjNote').value=r.note||'';
+    document.getElementById('editProjLampModel').value=r.lampModel||'';
+    document.getElementById('editProjLampHours').value=r.lampHours||'';
+    setEditBrightness(r.brightAfter||'절전');
+    onEditProjTypeChange();
+  } else if(type==='mat'){
+    document.getElementById('editFormMat').style.display='';
+    document.getElementById('editMatDate').value=r.date||'';
+    document.getElementById('editMatType').value=r.type||'position';
+    document.getElementById('editMatNote').value=r.note||'';
+  }
+  document.getElementById('editModal').classList.add('open');
+}
+function closeEditModal(){document.getElementById('editModal').classList.remove('open');editIdx=-1;}
+
+function setEditFaultType(type){
+  editSelFaultType=type;
+  document.getElementById('eftUnusable').className='as-toggle-btn'+(type==='unusable'?' sel-fault':'');
+  document.getElementById('eftCaution').className='as-toggle-btn'+(type==='caution'?' sel-caution':'');
+}
+function toggleEditEquip(btn,name){
+  if(editSelEquip.has(name))editSelEquip.delete(name);else editSelEquip.add(name);
+  btn.classList.toggle('active',editSelEquip.has(name));
+}
+function setEditBrightness(val){
+  document.getElementById('editBrightJel').className='as-toggle-btn'+(val==='절전'?' sel-yes':'');
+  document.getElementById('editBrightIlb').className='as-toggle-btn'+(val==='일반'?' sel-no':'');
+}
+function onEditProjTypeChange(){
+  const t=document.getElementById('editProjType').value;
+  document.getElementById('editProjLampFields').style.display=t==='lamp'?'':'none';
+  document.getElementById('editProjBrightFields').style.display=t==='bright'?'':'none';
+}
+function saveEdit(){
+  if(editIdx<0||!editType) return;
+  const bay=getBay(currentBay);
+  const r=bay[editType][editIdx];
+  if(!r){toast('수정할 항목을 찾을 수 없습니다','err');return;}
+
+  if(editType==='faults'){
+    r.date=document.getElementById('editFaultDate').value;
+    r.symptom=document.getElementById('editFaultSymptom').value.trim();
+    r.note=document.getElementById('editFaultNote').value.trim();
+    r.status=document.getElementById('editFaultStatus').value;
+    r.faultType=editSelFaultType;
+    r.equip=[...editSelEquip].join(', ');
+  } else if(editType==='gdrClean'){
+    r.date=document.getElementById('editGdrCleanDate').value;
+    r.desc=document.getElementById('editGdrCleanDesc').value.trim();
+    r.cost=document.getElementById('editGdrCleanCost').value;
+    r.worker=document.getElementById('editGdrCleanWorker').value.trim();
+    r.note=document.getElementById('editGdrCleanNote').value.trim();
+  } else if(editType==='proj'){
+    const ptype=document.getElementById('editProjType').value;
+    r.date=document.getElementById('editProjDate').value;
+    r.type=ptype;
+    r.action=document.getElementById('editProjAction').value.trim();
+    r.cost=document.getElementById('editProjCost').value;
+    r.worker=document.getElementById('editProjWorker').value.trim();
+    r.note=document.getElementById('editProjNote').value.trim();
+    if(ptype==='lamp'){r.lampModel=document.getElementById('editProjLampModel').value.trim();r.lampHours=document.getElementById('editProjLampHours').value;}
+    if(ptype==='bright'){r.brightAfter=document.getElementById('editBrightIlb').className.includes('sel-no')?'일반':'절전';}
+  } else if(editType==='mat'){
+    r.date=document.getElementById('editMatDate').value;
+    r.type=document.getElementById('editMatType').value;
+    r.note=document.getElementById('editMatNote').value.trim();
+  }
+  saveBay(currentBay,bay);
+  closeEditModal();
+  renderBayDetail(currentBay);
+  toast('수정되었습니다 ✓','ok');
+}
+
+// ── 일괄 청소 ──
+let bulkCleanType=''; // 'gdrclean' | 'filter'
+let selectedBays=new Set();
+
+function openBulkClean(type){
+  bulkCleanType=type;
+  selectedBays=new Set();
+  document.getElementById('bulkCleanTitle').textContent=type==='gdrclean'?'🧹 GDR 일괄 청소 등록':'🔵 프로젝터 필터 일괄 청소 등록';
+  document.getElementById('bulkCleanDate').value=new Date().toISOString().slice(0,10);
+  document.getElementById('bulkCleanDesc').value='';
+  document.getElementById('bulkCleanWorker').value='';
+  // 타석 그리드 생성
+  let grid='';
+  for(let i=1;i<=TOTAL;i++){
+    grid+=`<div class="bay-sel-chip" id="bchip-${i}" onclick="toggleBaySelect(${i})">${String(i).padStart(2,'0')}</div>`;
+  }
+  document.getElementById('baySelectGrid').innerHTML=grid;
+  updateSelectedCount();
+  document.getElementById('bulkCleanModal').classList.add('open');
+}
+function closeBulkClean(){document.getElementById('bulkCleanModal').classList.remove('open');}
+
+function toggleBaySelect(n){
+  if(selectedBays.has(n))selectedBays.delete(n);else selectedBays.add(n);
+  document.getElementById('bchip-'+n).classList.toggle('selected',selectedBays.has(n));
+  updateSelectedCount();
+}
+function selectAllBays(sel){
+  for(let i=1;i<=TOTAL;i++){
+    if(sel)selectedBays.add(i);else selectedBays.delete(i);
+    document.getElementById('bchip-'+i)?.classList.toggle('selected',sel);
+  }
+  updateSelectedCount();
+}
+function updateSelectedCount(){
+  document.getElementById('selectedCount').textContent=`${selectedBays.size}타석 선택됨`;
+}
+
+function saveBulkClean(){
+  if(selectedBays.size===0){toast('타석을 선택하세요','err');return;}
+  const date=document.getElementById('bulkCleanDate').value;
+  const desc=document.getElementById('bulkCleanDesc').value.trim();
+  const worker=document.getElementById('bulkCleanWorker').value.trim();
+  const db=getDB();
+  selectedBays.forEach(n=>{
+    const key=String(n);
+    if(!db[key])db[key]={name:`${n}번 타석`,faults:[],gdrClean:[],proj:[],mat:[],deletedLog:[]};
+    ['faults','gdrClean','proj','mat','deletedLog'].forEach(k=>{if(!db[key][k])db[key][k]=[];});
+    if(bulkCleanType==='gdrclean'){
+      db[key].gdrClean.push({date,desc,worker,cost:'',note:''});
+    } else {
+      db[key].proj.push({date,type:'filter',action:desc,worker,cost:'',note:''});
+    }
+  });
+  saveDB(db);
+  // 클라우드에 저장 (각 타석별)
+  selectedBays.forEach(n=>saveBay(n,db[String(n)]));
+  closeBulkClean();
+  renderDashboard();
+  if(currentBay&&selectedBays.has(currentBay))renderBayDetail(currentBay);
+  toast(`${selectedBays.size}개 타석 청소 이력 저장됨 ✓`,'ok');
+}
+
+// 클라우드 버전
+function toast(msg,type='ok'){
+  const el=document.getElementById('toast');
+  el.textContent=(type==='ok'?'✓ ':'✕ ')+msg;
+  el.className=`toast show toast-${type}`;
+  clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2500);
+}
+renderSidebar();renderDashboard();
+document.getElementById('modal').addEventListener('click',e=>{if(e.target===document.getElementById('modal'))closeModal();});
+document.getElementById('asCompleteModal').addEventListener('click',e=>{if(e.target===document.getElementById('asCompleteModal'))closeAsCompleteModal();});
+document.getElementById('editModal').addEventListener('click',e=>{if(e.target===document.getElementById('editModal'))closeEditModal();});
+document.getElementById('bulkCleanModal').addEventListener('click',e=>{if(e.target===document.getElementById('bulkCleanModal'))closeBulkClean();});
+</script>
+</body>
+</html>
